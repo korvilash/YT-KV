@@ -1,3 +1,3 @@
 """Music Downloader — descargador de música para Windows basado en yt-dlp."""
-__version__ = "1.2.2"
+__version__ = "1.3.0"
 APP_NAME = "Music Downloader"

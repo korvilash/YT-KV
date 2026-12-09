@@ -1,6 +1,6 @@
 ; Instalador de Music Downloader (Inno Setup 6)
 #ifndef AppVersion
-  #define AppVersion "1.2.2"
+  #define AppVersion "1.3.0"
 #endif
 
 [Setup]
@@ -37,7 +37,10 @@ DisableWelcomePage=no
 ShowLanguageDialog=auto
 CloseApplications=yes
 RestartApplications=no
-DisableDirPage=auto
+DisableDirPage=no
+UsePreviousAppDir=yes
+DirExistsWarning=auto
+AppendDefaultDirName=yes
 MinVersion=10.0
 
 [Languages]

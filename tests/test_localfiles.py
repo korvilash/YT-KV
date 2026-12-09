@@ -103,3 +103,30 @@ def test_preview_cover_prefers_square_art_then_art_track(monkeypatch):
                         lambda v="", image_url="": calls.append(("art", v)) or coverart.Cover(b"x", "ytmusic", 500, 500))
     c = coverart.preview_cover(["", "https://x/a", "https://x/a"], ["V1", "V1", "V2"])
     assert c and calls == [("sq", "https://x/a"), ("art", "V1")]
+
+
+@pytest.mark.skipif(not tools.ffmpeg() or not tools.ffprobe(), reason="requiere ffmpeg")
+@pytest.mark.parametrize("ext,codec", [(".mp3", "libmp3lame"), (".flac", "flac"), (".m4a", "aac"), (".opus", "libopus")])
+def test_add_lyrics_only_changes_lyrics(tmp_path, ext, codec, monkeypatch):
+    from types import SimpleNamespace
+    from musicdl import lrclib
+    from musicdl.models import LyricsDecision, LyricsResult
+    src = tmp_path / f"Los Tests - Intro{ext}"
+    assert subprocess.run([tools.ffmpeg(), "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=2",
+                           "-c:a", codec, str(src)], capture_output=True).returncode == 0
+    md = _release().tracks[0].md
+    tagger.write_tags(src, md, None, None, None)
+    before = probe.audio_fingerprint(src)
+    lrc = "[00:00.50]hola\n[00:01.00]mundo\n[00:01.50]test"
+    dec = LyricsDecision(status="synced", chosen=LyricsResult(id=1, title="Intro", artist="Los Tests", synced=lrc,
+                                                              plain="hola\nmundo\ntest").to_dict())
+    monkeypatch.setattr(lrclib, "find_lyrics", lambda *a, **k: dec)
+    svc = SimpleNamespace(cfg=SimpleNamespace(min_conf_lyrics="high", prefer_synced=True), lrc=None)
+    assert localfiles.read_basic_tags(src).has_lyrics is False
+    r = localfiles.add_lyrics(svc, src)
+    assert r.ok and r.status == "synced", r.message
+    assert probe.audio_fingerprint(src) == before
+    bt = localfiles.read_basic_tags(src)
+    assert bt.has_lyrics and bt.title == "Intro" and bt.album == "Disco Uno"
+    assert localfiles.add_lyrics(svc, src).status == "skipped"           # no pisa una letra existente
+    assert not list(tmp_path.glob("*.tmp"))

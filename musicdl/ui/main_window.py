@@ -15,6 +15,7 @@ from . import theme
 from .pages.download_page import DownloadPage
 from .pages.history_page import HistoryPage
 from .pages.local_page import LocalPage
+from .pages.lyrics_page import LyricsPage
 from .pages.queue_page import QueuePage
 from .pages.settings_page import SettingsPage
 from .widgets import FadeStack
@@ -64,6 +65,7 @@ class MainWindow(QMainWindow):
         self.p_q = QueuePage(jobs)
         self.p_h = HistoryPage(jobs)
         self.p_l = LocalPage(jobs)
+        self.p_y = LyricsPage(jobs)
         self.p_s = SettingsPage(jobs.svc.cfg)
         self.p_s.saved.connect(self._settings_saved)
         self.nav = QButtonGroup(self)
@@ -71,7 +73,8 @@ class MainWindow(QMainWindow):
         self.btns = []
         for i, (key, label, page) in enumerate((("download", tr("Descargas"), self.p_dl), ("queue", tr("Cola"), self.p_q),
                                                 ("history", tr("Historial"), self.p_h),
-                                                ("local", tr("Archivos locales"), self.p_l), ("settings", tr("Configuración"), self.p_s))):
+                                                ("local", tr("Archivos locales"), self.p_l),
+                                                ("lyrics", tr("Letras"), self.p_y), ("settings", tr("Configuración"), self.p_s))):
             b = QPushButton(theme.icon(key, theme.MUTED, 20), "  " + label)
             b.setObjectName("nav")
             b.setCheckable(True)
@@ -106,7 +109,7 @@ class MainWindow(QMainWindow):
         jobs.changed.connect(self._on_changed)
         jobs.added.connect(lambda *_: self._badge())
         self.p_dl.queued.connect(lambda n: self.go(1))
-        for i in range(5):
+        for i in range(6):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self._nav(i))
         self._was_active = False
         QApplication.instance().applicationStateChanged.connect(self._app_state)

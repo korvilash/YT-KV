@@ -369,3 +369,86 @@ def apply_file(svc, path: Path, rt: ReleaseTrack, cover: Optional[coverart.Cover
     if final.resolve() != path.resolve():
         path.unlink(missing_ok=True)
     return ApplyResult(True, "", final, lyr_status, cov_status)
+
+
+# ======================================================================= solo letras
+@dataclass
+class BasicTags:
+    title: str = ""
+    artist: str = ""
+    album: str = ""
+    has_lyrics: bool = False
+    guessed: bool = False       # título/artista deducidos del nombre del archivo (las etiquetas estaban vacías)
+
+
+def read_basic_tags(path: Path) -> BasicTags:
+    from mutagen import File
+    bt = BasicTags()
+    try:
+        f = File(str(path), easy=True)
+        t = (f.tags or {}) if f is not None else {}
+        bt.title = (t.get("title") or [""])[0].strip()
+        bt.artist = (t.get("artist") or t.get("albumartist") or [""])[0].strip()
+        bt.album = (t.get("album") or [""])[0].strip()
+    except Exception as e:  # noqa: BLE001
+        log.debug("Etiquetas ilegibles en %s: %s", path, e)
+    _c, lyr, plain = existing_extras(path)
+    bt.has_lyrics = bool(lyr or plain)
+    if not bt.title or not bt.artist:
+        from .textutil import guess_from_video_title
+        a, ti = guess_from_video_title(clean_stem(path.name))
+        if not bt.title:
+            bt.title, bt.guessed = ti or Path(path).stem, True
+        if not bt.artist and a:
+            bt.artist, bt.guessed = a, True
+    return bt
+
+
+@dataclass
+class LyricsOutcome:
+    ok: bool
+    status: str = "none"        # synced | plain | none | review | instrumental | skipped | error
+    message: str = ""
+
+
+def add_lyrics(svc, path: Path, replace: bool = False) -> LyricsOutcome:
+    """Busca la letra en LRCLIB y la incrusta. Solo cambia la letra: el resto de etiquetas y el audio quedan intactos."""
+    cfg = svc.cfg
+    if path.suffix.lower() not in SUPPORTED:
+        return LyricsOutcome(False, "error", "Formato no soportado (usa .opus, .flac, .m4a o .mp3).")
+    bt = read_basic_tags(path)
+    if bt.has_lyrics and not replace:
+        return LyricsOutcome(True, "skipped", "Ya tiene letra")
+    if not bt.title:
+        return LyricsOutcome(False, "error", "No se pudo deducir el título.")
+    try:
+        info = probe.probe(path)
+        fp_before = probe.audio_fingerprint(path)
+    except Exception as e:  # noqa: BLE001
+        return LyricsOutcome(False, "error", f"No se pudo leer el audio: {e}")
+    try:
+        dec = lrclib.find_lyrics(svc.lrc, bt.title, [bt.artist] if bt.artist else [], bt.album, info.duration,
+                                 Confidence.parse(cfg.min_conf_lyrics), cfg.prefer_synced, path.stem)
+    except Exception as e:  # noqa: BLE001
+        return LyricsOutcome(False, "error", f"No se pudo consultar LRCLIB: {e}")
+    if dec.status == "instrumental":
+        return LyricsOutcome(True, "instrumental", "Instrumental (sin letra)")
+    if dec.status == "review":
+        return LyricsOutcome(False, "review", "Varias letras posibles y ninguna fiable: no se ha añadido")
+    if not dec.chosen or dec.status not in ("synced", "plain"):
+        return LyricsOutcome(False, "none", "Sin letra en LRCLIB")
+    ch = LyricsResult.from_dict(dec.chosen)
+    synced = ch.synced if dec.status == "synced" else ""
+    plain = ch.plain or lrclib.plain_from_lrc(ch.synced)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        shutil.copy2(path, tmp)
+        tagger.set_lyrics(tmp, synced, plain)
+        if probe.audio_fingerprint(tmp) != fp_before:
+            raise RuntimeError("Habría alterado el audio; no se ha modificado el archivo.")
+        os.replace(tmp, path)
+    except Exception as e:  # noqa: BLE001
+        return LyricsOutcome(False, "error", str(e))
+    finally:
+        tmp.unlink(missing_ok=True)
+    return LyricsOutcome(True, dec.status, "Letra sincronizada (LRC)" if synced else "Letra sin sincronizar")
