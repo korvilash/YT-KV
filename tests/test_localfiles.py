@@ -77,3 +77,19 @@ def test_apply_keeps_audio_identical(tmp_path, ext, codec):
         t = tagger.read_opus_tags(src)
         assert t["TITLE"] == ["Intro"] and t["ALBUM"] == ["Disco Uno"] and t["TRACKNUMBER"] == ["1"]
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_resolve_cover_falls_back_to_art_track(monkeypatch):
+    from musicdl import coverart
+    rel = _release()
+    rel.art_url = "https://i.ytimg.com/vi/xxx/hqdefault.jpg"          # miniatura no cuadrada: no vale como álbum
+    rel.tracks[1].video_id = "VID1"
+    monkeypatch.setattr(coverart, "fetch_ytm_cover", lambda u: None)
+    seen = []
+
+    def fake(video_id="", image_url=""):
+        seen.append((video_id, image_url))
+        return coverart.Cover(b"x", "ytmusic", 600, 600) if video_id == "VID1" else None
+    monkeypatch.setattr(coverart, "fetch_art_track_cover", fake)
+    c = localfiles.resolve_cover(rel)
+    assert c and c.width == 600 and seen[0] == ("", rel.art_url) and seen[-1][0] == "VID1"

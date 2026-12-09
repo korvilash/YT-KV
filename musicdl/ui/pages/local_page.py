@@ -258,7 +258,7 @@ class LocalPage(QWidget):
     @staticmethod
     def _fetch(url: str):
         rel = localfiles.load_release(url)
-        cov = coverart.fetch_ytm_cover(rel.art_url) if rel.art_url else None
+        cov = localfiles.resolve_cover(rel)
         return rel, cov
 
     def _load_failed(self, msg: str):

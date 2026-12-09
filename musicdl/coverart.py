@@ -172,3 +172,28 @@ def fetch_ytm_cover(art_url: str) -> Optional[Cover]:
         if min(w, h) >= 300 and abs(w - h) <= 0.03 * max(w, h):
             return Cover(data, "ytmusic", w, h, "Carátula de YouTube Music.")
     return None
+
+
+def _cover_from_square_raw(raw: Optional[bytes], source: str = "ytmusic") -> Optional[Cover]:
+    if not raw:
+        return None
+    sq = _square_from_art_track(raw)
+    if not sq:
+        return None
+    try:
+        data, w, h = _prepare(sq)
+    except Exception:
+        return None
+    return Cover(data, source, w, h, "Portada de YouTube Music.") if min(w, h) >= 300 else None
+
+
+def fetch_art_track_cover(video_id: str = "", image_url: str = "") -> Optional[Cover]:
+    """Portada cuadrada a partir del fotograma 16:9 de una pista autogenerada de YouTube Music."""
+    urls = [image_url] if image_url else []
+    if video_id:
+        urls += [f"https://i.ytimg.com/vi/{video_id}/{n}" for n in ("maxresdefault.jpg", "hq720.jpg", "sddefault.jpg")]
+    for u in urls:
+        c = _cover_from_square_raw(_download(u))
+        if c:
+            return c
+    return None
