@@ -77,7 +77,9 @@ class SettingsPage(QWidget):
         g = QGroupBox(tr("Audio y descargas"))
         f = QFormLayout(g)
         self.fmt = QComboBox()
-        self.fmt.addItem("OPUS (.opus) — " + tr("flujo original, sin recodificar"), "opus")
+        from ...config import FORMATS
+        for k, (_ext, desc) in FORMATS.items():
+            self.fmt.addItem(tr(desc), k)
         f.addRow(tr("Formato predeterminado"), self.fmt)
         self.alt = QComboBox()
         for k, v in (("ask", tr("Avisar y pedir autorización")), ("original", tr("Guardar el mejor audio original (sin convertir)")),
@@ -113,13 +115,15 @@ class SettingsPage(QWidget):
         f = QFormLayout(g)
         self.auto_lyrics = QCheckBox(tr("Buscar letras automáticamente"))
         self.prefer_synced = QCheckBox(tr("Priorizar letras sincronizadas (LRC)"))
-        self.embed = QCheckBox(tr("Incrustar la letra en el archivo (además del .lrc externo)"))
+        self.embed = QCheckBox(tr("Incrustar la letra dentro del archivo (sin afectar al audio)"))
+        self.ext_lrc = QCheckBox(tr("Guardar además un archivo .lrc externo"))
         self.lconf = QComboBox()
         for k, v in (("high", tr("Alta (recomendado)")), ("medium", tr("Media"))):
             self.lconf.addItem(v, k)
         f.addRow("", self.auto_lyrics)
         f.addRow("", self.prefer_synced)
         f.addRow("", self.embed)
+        f.addRow("", self.ext_lrc)
         f.addRow(tr("Confianza mínima de letras"), self.lconf)
         lay.addWidget(g)
 
@@ -195,7 +199,7 @@ class SettingsPage(QWidget):
         self.folder_tpl.setText(c.folder_template)
         self.file_tpl.setText(c.file_template)
         for cb, val in ((self.conflict, c.on_conflict), (self.alt, c.alt_format), (self.mconf, c.min_conf_metadata),
-                        (self.lconf, c.min_conf_lyrics), (self.lang, c.language), (self.accent, c.theme_accent)):
+                        (self.lconf, c.min_conf_lyrics), (self.fmt, c.audio_format), (self.lang, c.language), (self.accent, c.theme_accent)):
             i = cb.findData(val)
             cb.setCurrentIndex(max(i, 0))
         self.conc.setValue(c.concurrent_downloads)
@@ -203,6 +207,7 @@ class SettingsPage(QWidget):
         self.auto_lyrics.setChecked(c.auto_lyrics)
         self.prefer_synced.setChecked(c.prefer_synced)
         self.embed.setChecked(c.embed_lyrics)
+        self.ext_lrc.setChecked(c.external_lrc)
         self.discogs.setText(c.discogs_token)
         self.contact.setText(c.contact)
         self._preview()
@@ -224,6 +229,8 @@ class SettingsPage(QWidget):
         c.min_conf_lyrics = self.lconf.currentData()
         c.auto_cover, c.auto_lyrics = self.auto_cover.isChecked(), self.auto_lyrics.isChecked()
         c.prefer_synced, c.embed_lyrics = self.prefer_synced.isChecked(), self.embed.isChecked()
+        c.external_lrc = self.ext_lrc.isChecked()
+        c.audio_format = self.fmt.currentData()
         c.discogs_token, c.contact = self.discogs.text().strip(), self.contact.text().strip()
         c.language, c.theme_accent = self.lang.currentData(), self.accent.currentData()
         save_settings(c)

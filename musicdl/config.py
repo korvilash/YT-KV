@@ -9,6 +9,14 @@ from pathlib import Path
 from .paths import data_dir
 
 
+FORMATS = {
+    "opus": (".opus", "OPUS — original de YouTube, sin recodificar (recomendado)"),
+    "m4a": (".m4a", "AAC (M4A) — original de YouTube, sin recodificar"),
+    "flac": (".flac", "FLAC — convertido (archivo grande; no mejora la calidad de la fuente)"),
+    "mp3": (".mp3", "MP3 (VBR V0) — convertido (con pérdida adicional)"),
+}
+
+
 def default_music_dir() -> str:
     return str(Path.home() / "Music")
 
@@ -23,6 +31,7 @@ class Settings:
     auto_lyrics: bool = True
     prefer_synced: bool = True
     embed_lyrics: bool = True
+    external_lrc: bool = False            # guardar además un .lrc externo
     min_conf_metadata: str = "medium"     # medium | high
     min_conf_lyrics: str = "high"         # medium | high
     folder_template: str = "{albumartist}/{album} ({year})"
@@ -43,6 +52,8 @@ class Settings:
             self.min_conf_metadata = "medium"
         if self.min_conf_lyrics not in ("medium", "high"):
             self.min_conf_lyrics = "high"
+        if self.audio_format not in FORMATS:
+            self.audio_format = "opus"
         if self.on_conflict not in ("skip", "rename", "overwrite"):
             self.on_conflict = "skip"
         if self.alt_format not in ("ask", "original", "none"):

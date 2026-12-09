@@ -87,6 +87,7 @@ class MainWindow(QMainWindow):
         http.set_contact(self.jobs.svc.cfg.contact)
         theme.apply_theme(QApplication.instance(), self.jobs.svc.cfg.theme_accent)
         self.jobs.apply_settings()
+        self.p_dl.refresh_defaults()
 
     def closeEvent(self, e):
         n = self.jobs.active_count()

@@ -101,7 +101,7 @@ def find_cover(md: Optional[TrackMetadata], src: SourceTrack) -> CoverOutcome:
     # Alternativa: carátula de álbum de YouTube Music, solo si el álbum declarado coincide con el identificado
     if src.album_art_url and src.music_metadata:
         album_ok = bool(md is not None and md.album and src.yt_album
-                        and album_similarity(md.album, src.yt_album) >= 0.85)
+                        and album_similarity(md.album, src.yt_album) >= 0.8)
         if album_ok:
             for u in _ytm_hires(src.album_art_url):
                 raw = _download(u)

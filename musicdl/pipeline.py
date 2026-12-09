@@ -78,8 +78,23 @@ def process_track(svc: Services, ctx: TaskContext) -> TrackResult:
         ctx.source = src
         ctx.check()
 
-        fmt = ytdlp_service.pick_opus(formats)
-        is_opus = fmt is not None
+        target = ctx.options.audio_format or cfg.audio_format
+        convert_to = ""
+        if target == "m4a":
+            fmt = ytdlp_service.pick_aac(formats)
+            if not fmt:
+                msg = "No existe pista AAC para este contenido."
+                ctx.report(Phase.ERROR, msg)
+                return TrackResult(Phase.ERROR, msg)
+        elif target in ("flac", "mp3"):
+            fmt = ytdlp_service.pick_opus(formats) or ytdlp_service.pick_best_any(formats)
+            convert_to = target
+            if not fmt:
+                ctx.report(Phase.ERROR, "No hay audio disponible.")
+                return TrackResult(Phase.ERROR, "No hay audio disponible.")
+        else:
+            fmt = ytdlp_service.pick_opus(formats)
+        is_opus = target == "opus" and fmt is not None
         if not fmt:
             alts = ytdlp_service.alternatives(formats)
             if alts and (cfg.alt_format == "original" or ctx.options.allow_alternative):
@@ -105,6 +120,10 @@ def process_track(svc: Services, ctx: TaskContext) -> TrackResult:
         ctx.check()
         if is_opus:
             audio = ytdlp_service.remux_to_opus(raw, wd / f"{src.video_id}.opus")
+            raw.unlink(missing_ok=True)
+        elif convert_to:
+            ctx.report(Phase.DOWNLOADING, f"Convirtiendo a {convert_to.upper()}…", progress=0.97)
+            audio = ytdlp_service.convert_audio(raw, wd / f"{src.video_id}.{convert_to}", convert_to)
             raw.unlink(missing_ok=True)
         else:
             audio = raw
@@ -134,7 +153,6 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
            reuse_cover: Optional[tuple[bytes, int, int]] = None, keep_md: Optional[TrackMetadata] = None
            ) -> TrackResult:
     cfg = svc.cfg
-    is_opus = audio.suffix.lower() == ".opus"
     info = probe.probe(audio)
     duration = info.duration or src.duration
     fp_before = probe.audio_fingerprint(audio)
@@ -214,11 +232,7 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
     try:
         cover_t = (cover.data, cover.width, cover.height) if cover else None
         lyr_text = (synced or plain) if cfg.embed_lyrics else ""
-        if is_opus:
-            tagger.write_opus_tags(tmp, md, cover_t, lyr_text or None, plain if (synced and cfg.embed_lyrics) else None,
-                                   src.url)
-        elif audio.suffix.lower() == ".m4a":
-            tagger.write_m4a_tags(tmp, md, cover.data if cover else None, lyr_text or None)
+        tagger.write_tags(tmp, md, cover_t, lyr_text or None, plain if (synced and cfg.embed_lyrics) else None)
         if probe.audio_fingerprint(tmp) != fp_before:
             raise AudioIntegrityError("El etiquetado alteró el audio; se ha descartado la operación.")
         os.replace(tmp, final)
@@ -231,7 +245,7 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
         if not cp.exists() or cfg.on_conflict == "overwrite":
             _atomic_write(cp, cover.data)
     lrc_path = final.with_suffix(".lrc")
-    if synced:
+    if synced and (cfg.external_lrc or not cfg.embed_lyrics):
         _atomic_write(lrc_path, synced.encode("utf-8"))
     elif lrc_path.exists() and chosen is not None and history_id is not None:
         lrc_path.unlink()  # reprocesado: la letra sincronizada anterior ya no aplica
@@ -339,25 +353,14 @@ def apply_lyrics_choice(svc: Services, hist: dict, lyr: LyricsResult) -> str:
     tmp = audio.with_name(audio.name + ".tmp")
     shutil.copy2(audio, tmp)
     try:
-        if audio.suffix.lower() == ".opus":
-            from mutagen.oggopus import OggOpus
-            o = OggOpus(str(tmp))
-            if cfg.embed_lyrics:
-                o["LYRICS"] = [synced or plain]
-                if synced:
-                    o["UNSYNCEDLYRICS"] = [plain]
-            o.save()
-        elif audio.suffix.lower() == ".m4a":
-            from mutagen.mp4 import MP4
-            m = MP4(str(tmp))
-            m.tags["\xa9lyr"] = [synced or plain]
-            m.save()
+        if cfg.embed_lyrics:
+            tagger.set_lyrics(tmp, synced, plain)
         if probe.audio_fingerprint(tmp) != fp:
             raise AudioIntegrityError("El audio cambió al escribir la letra; operación descartada.")
         os.replace(tmp, audio)
     finally:
         tmp.unlink(missing_ok=True)
-    if synced:
+    if synced and (cfg.external_lrc or not cfg.embed_lyrics):
         _atomic_write(audio.with_suffix(".lrc"), synced.encode("utf-8"))
     status = "synced" if synced else "plain"
     svc.db.update_history(hist["id"], lyrics_status=status, lyrics_candidates_json="")

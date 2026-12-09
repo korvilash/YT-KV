@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ...i18n import tr
@@ -109,6 +109,13 @@ class DownloadPage(QWidget):
         self.overall.setRange(0, 1000)
         self.overall.setFixedWidth(220)
         self.overall.hide()
+        from ...config import FORMATS
+        self.fmt = QComboBox()
+        for k, (ext, desc) in FORMATS.items():
+            self.fmt.addItem(ext.lstrip(".").upper() if k != "m4a" else "AAC (M4A)", k)
+            self.fmt.setItemData(self.fmt.count() - 1, tr(desc), Qt.ToolTipRole)
+        self.fmt.currentIndexChanged.connect(self._fmt_changed)
+        self.fmt_note = muted("")
         self.btn_dl = QPushButton(theme.icon("download", "white", 18), tr("Descargar selección"))
         self.btn_dl.setObjectName("primary")
         self.btn_dl.setEnabled(False)
@@ -118,11 +125,31 @@ class DownloadPage(QWidget):
         bot.addWidget(self.count)
         bot.addStretch()
         bot.addWidget(self.overall)
+        bot.addWidget(QLabel(tr("Formato:")))
+        bot.addWidget(self.fmt)
         bot.addWidget(self.btn_dl)
         root.addLayout(bot)
+        root.addWidget(self.fmt_note)
         self.tree.hide()
+        self.refresh_defaults()
 
         jobs.changed.connect(self._on_job)
+
+    def refresh_defaults(self):
+        i = self.fmt.findData(self.jobs.svc.cfg.audio_format)
+        self.fmt.setCurrentIndex(max(i, 0))
+        self._fmt_changed()
+
+    def _fmt_changed(self, *_):
+        k = self.fmt.currentData()
+        notes = {
+            "opus": "",
+            "m4a": tr("AAC: se descarga el flujo AAC original de YouTube (menor calidad que OPUS); no se recodifica."),
+            "flac": tr("FLAC: se convierte desde una fuente con pérdida; el archivo será mucho mayor pero NO tendrá más calidad."),
+            "mp3": tr("MP3: conversión con pérdida adicional desde la fuente; se recomienda OPUS."),
+        }
+        self.fmt_note.setText(notes.get(k, ""))
+        self.fmt_note.setVisible(bool(notes.get(k)))
 
     # ------------------------------------------------------------ acciones
     def _paste(self):
@@ -229,7 +256,7 @@ class DownloadPage(QWidget):
         sel = self._selected()
         if not sel:
             return
-        self.jobs.enqueue(sel, TrackOptions())
+        self.jobs.enqueue(sel, TrackOptions(audio_format=self.fmt.currentData()))
         self.overall.show()
         self._on_job(0)
 

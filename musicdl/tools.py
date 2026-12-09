@@ -7,14 +7,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from .paths import app_dir
+from .paths import app_dir, resource_dir
 
 _NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 
 def _find(name: str) -> Optional[str]:
     exe = name + ".exe"
-    for d in (app_dir() / "bin", app_dir(), app_dir() / "vendor"):
+    for d in (resource_dir() / "bin", app_dir() / "bin", app_dir(), app_dir() / "vendor"):
         p = d / exe
         if p.exists():
             return str(p)

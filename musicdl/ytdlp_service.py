@@ -129,6 +129,16 @@ def pick_opus(formats: list[AudioFormat]) -> Optional[AudioFormat]:
     return max(c, key=lambda f: (f.abr or 0, f.filesize or 0)) if c else None
 
 
+def pick_aac(formats: list[AudioFormat]) -> Optional[AudioFormat]:
+    c = [f for f in formats if f.codec.startswith("mp4a") and not f.drc]
+    return max(c, key=lambda f: (f.abr or 0, f.filesize or 0)) if c else None
+
+
+def pick_best_any(formats: list[AudioFormat]) -> Optional[AudioFormat]:
+    c = [f for f in formats if not f.drc]
+    return max(c, key=lambda f: (f.codec == "opus", f.abr or 0)) if c else None
+
+
 def alternatives(formats: list[AudioFormat]) -> list[AudioFormat]:
     c = [f for f in formats if not f.drc and f.codec != "opus"]
     return sorted(c, key=lambda f: -(f.abr or 0))
@@ -228,6 +238,23 @@ def download_audio(url: str, fmt: AudioFormat, outdir: Path, progress: Optional[
             raise RuntimeError("yt-dlp no produjo ningún archivo.")
         path = cands[0]
     return path
+
+
+def convert_audio(src: Path, dst: Path, target: str) -> Path:
+    """Conversión EXPLÍCITA pedida por el usuario (flac / mp3). Es recodificación: no mejora la fuente."""
+    ff = tools.ffmpeg()
+    if not ff:
+        raise RuntimeError("FFmpeg no está disponible.")
+    codec = {"flac": ["-c:a", "flac", "-compression_level", "8"],
+             "mp3": ["-c:a", "libmp3lame", "-q:a", "0"]}[target]
+    tmp = dst.with_name(dst.stem + ".tmp" + dst.suffix)
+    r = tools.run([ff, "-y", "-v", "error", "-i", str(src), "-map", "0:a:0", "-vn", *codec, "-map_metadata", "-1",
+                   str(tmp)], timeout=1800)
+    if r.returncode != 0 or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"La conversión a {target} falló: {r.stderr.strip()}")
+    tmp.replace(dst)
+    return dst
 
 
 def remux_to_opus(src: Path, dst: Path) -> Path:

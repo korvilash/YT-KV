@@ -64,9 +64,9 @@ def test_full_flow_creates_organized_tagged_library(env):
     assert res.phase == Phase.DONE, res.message
     d = Path(svc.cfg.output_dir) / "Adele" / "25 (2015)"
     assert (d / "01 - Hello.opus").exists() and (d / "cover.jpg").exists()
-    lrc = (d / "01 - Hello.lrc").read_text(encoding="utf-8")
-    assert lrc == LRC                                           # timestamps originales intactos
+    assert not (d / "01 - Hello.lrc").exists()                  # por defecto la letra va DENTRO del archivo
     t = tagger.read_opus_tags(d / "01 - Hello.opus")
+    assert "COMMENT" not in t and "Fuente" not in str(t)        # sin comentario de fuente
     assert t["TITLE"] == ["Hello"] and t["ALBUM"] == ["25"] and "METADATA_BLOCK_PICTURE" in t and t["LYRICS"] == [LRC]
     seen = [p for p, _ in phases]
     for ph in (Phase.ANALYZING, Phase.DOWNLOADING, Phase.IDENTIFYING, Phase.COVER, Phase.LYRICS, Phase.TAGGING, Phase.DONE):
@@ -75,6 +75,21 @@ def test_full_flow_creates_organized_tagged_library(env):
     assert (h["meta_status"], h["cover_status"], h["lyrics_status"]) == ("ok", "ok", "synced")
     assert h["fmt"] == "opus" and "OPUS" in h["quality"] and h["file_path"].endswith("01 - Hello.opus")
     assert not list((d).glob("*.tmp")) and not list(Path(svc.cfg.output_dir).rglob("*.part"))
+
+
+def test_external_lrc_optional_keeps_original_timestamps(env):
+    svc, _, src = env
+    svc.cfg.external_lrc = True
+    res, _ = run(svc, src)
+    assert Path(res.file_path).with_suffix(".lrc").read_text(encoding="utf-8") == LRC
+
+
+def test_lrc_external_when_embedding_disabled(env):
+    svc, _, src = env
+    svc.cfg.embed_lyrics = False
+    res, _ = run(svc, src)
+    assert "LYRICS" not in tagger.read_opus_tags(res.file_path)
+    assert Path(res.file_path).with_suffix(".lrc").exists()
 
 
 def test_audio_in_library_is_identical_to_downloaded_stream(env, sample_webm):
@@ -171,7 +186,8 @@ def test_lyrics_ambiguity_is_left_for_manual_review(env, monkeypatch):
     assert not Path(res.file_path).with_suffix(".lrc").exists()
     # selección manual posterior
     status = pipeline.apply_lyrics_choice(svc, h, __import__("musicdl.models", fromlist=["LyricsResult"]).LyricsResult.from_dict(json.loads(h["lyrics_candidates_json"])[0]))
-    assert status == "synced" and Path(res.file_path).with_suffix(".lrc").exists()
+    assert status == "synced" and tagger.read_opus_tags(res.file_path)["LYRICS"] == [LRC]
+    assert not Path(res.file_path).with_suffix(".lrc").exists()
 
 
 def test_cancellation(env):

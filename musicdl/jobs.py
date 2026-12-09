@@ -38,6 +38,8 @@ class TaskState:
     forced: Optional[Candidate] = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
     batch: int = 0
+    t_start: float = 0.0
+    t_end: float = 0.0
 
     @property
     def title(self) -> str:
@@ -52,6 +54,7 @@ class _Run(QRunnable):
 
     def run(self):
         st = self.st
+        st.t_start, st.t_end = time.time(), 0.0
         if st.cancel_event.is_set():
             self.mgr._finish(st, TrackResult(Phase.CANCELLED, "Cancelado"))
             return
@@ -194,11 +197,32 @@ class JobManager(QObject):
         prog = sum(1.0 if t.phase.finished else min(0.95, (t.progress or 0) * 0.8) for t in ts) / len(ts)
         return done, len(ts), prog
 
+    def eta_total(self) -> Optional[float]:
+        """Segundos estimados hasta terminar todo lo pendiente (None si no hay nada en curso)."""
+        ts = list(self.tasks.values())
+        pend = [t for t in ts if not t.phase.finished]
+        if not pend:
+            return None
+        durs = [t.t_end - t.t_start for t in ts if t.phase == Phase.DONE and t.t_end and t.t_start]
+        avg = sum(durs) / len(durs) if durs else 30.0
+        workers = max(1, self.svc.cfg.concurrent_downloads)
+        running = [t for t in pend if t.phase not in (Phase.QUEUED,)]
+        queued = [t for t in pend if t.phase == Phase.QUEUED]
+        rem = 0.0
+        for t in running:
+            if t.phase == Phase.DOWNLOADING and t.eta is not None:
+                rem += t.eta + 8
+            else:
+                rem += max(3.0, avg * 0.3)
+        rem += len(queued) * avg
+        return rem / min(workers, max(1, len(pend)))
+
     def active_count(self) -> int:
         return sum(1 for t in self.tasks.values() if not t.phase.finished)
 
     # ------------------------------------------------------------ interno
     def _finish(self, st: TaskState, res: TrackResult):
+        st.t_end = time.time()
         st.phase = res.phase
         st.message = res.message or st.message
         st.history_id = res.history_id or st.history_id

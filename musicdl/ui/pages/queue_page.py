@@ -128,7 +128,10 @@ class QueuePage(QWidget):
         it0.setData(Qt.UserRole, tid)
         it0.setToolTip(st.message)
         it1 = self.table.item(r, 1)
-        it1.setText(st.phase.label)
+        label = st.phase.label
+        if st.phase == Phase.DOWNLOADING and st.progress is not None:
+            label += f" {st.progress:.0%}"
+        it1.setText(label)
         col = {"done": theme.OK, "error": theme.ERR, "review": theme.WARN, "cancelled": theme.MUTED,
                "skipped": theme.MUTED, "interrupted": theme.WARN}.get(st.phase.value, theme.TEXT)
         it1.setForeground(QColor(col))
@@ -146,8 +149,13 @@ class QueuePage(QWidget):
             parts.append(fmt_speed(st.speed))
         if active or st.downloaded:
             parts.append(f"{fmt_size(st.downloaded)} / {fmt_size(st.total)}" if st.total else fmt_size(st.downloaded))
-        if active and st.eta:
-            parts.append(fmt_dur(st.eta))
+        if active and st.eta is not None:
+            parts.append(f"quedan {fmt_dur(st.eta)}")
+        elif st.phase in (Phase.IDENTIFYING, Phase.COVER, Phase.LYRICS, Phase.TAGGING):
+            parts.append(tr("procesando…"))
+        if st.t_start and not st.phase.finished:
+            import time as _t
+            it0.setToolTip(f"{st.message}\n{tr('Transcurrido')}: {fmt_dur(_t.time() - st.t_start)}")
         if st.quality and st.phase.finished:
             parts = [st.quality]
         self.table.item(r, 3).setText("  ·  ".join(parts))
@@ -155,7 +163,9 @@ class QueuePage(QWidget):
         self.table.cellWidget(r, 4).setText(" ".join(pill_html(k, v or "pending") for k, v in (
             ("meta", st.meta_status), ("cover", st.cover_status), ("lyrics", st.lyrics_status))))
         done, total, prog = self.jobs.overall()
-        self.summary.setText(f"{done}/{total} {tr('finalizadas')}" if total else tr("Sin tareas"))
+        eta = self.jobs.eta_total()
+        self.summary.setText((f"{done}/{total} {tr('finalizadas')}" + (f"  ·  {tr('quedan aprox.')} {fmt_dur(eta)}" if eta else ""))
+                             if total else tr("Sin tareas"))
         self.overall.setValue(int(prog * 1000))
         self._buttons()
 

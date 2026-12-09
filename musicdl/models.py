@@ -195,6 +195,7 @@ class TrackOptions(_JsonMixin):
     """Opciones por tarea."""
     allow_alternative: bool = False
     force: bool = False
+    audio_format: str = ""      # "" = el de Configuración; opus | flac | m4a | mp3
 
 
 def to_jsonable(x: Any) -> Any:

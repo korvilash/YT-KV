@@ -19,6 +19,8 @@ log = logging.getLogger(__name__)
 W_TITLE, W_ARTIST, W_DUR, W_ALBUM = 0.35, 0.30, 0.20, 0.15
 MIN_CANDIDATE_SCORE = 0.40
 SOFT_VERSION_FLAGS = {"radio edit", "extended"}
+EXCLUDED_SECONDARY = {"Live", "Remix", "Demo", "Compilation", "DJ-mix", "Mixtape/Street", "Interview",
+                      "Spokenword", "Audiobook", "Audio drama", "Bootleg"}
 
 
 class Claims:
@@ -90,7 +92,7 @@ def _unique_album_release(rec: dict, claims: Claims) -> Optional[dict]:
     rels = [r for r in rec.get("releases") or []
             if r.get("status") == "Official"
             and r.get("release-group", {}).get("primary-type") == "Album"
-            and not r.get("release-group", {}).get("secondary-types")]
+            and not (set(r.get("release-group", {}).get("secondary-types") or []) & EXCLUDED_SECONDARY)]
     if len({r["release-group"]["id"] for r in rels}) != 1:
         return None
     rels.sort(key=lambda r: (0 if (claims.year and _rel_year(r) == claims.year) else 1,
@@ -255,6 +257,11 @@ def identify(src: SourceTrack, duration: Optional[float], mb: MusicBrainz,
                 ident.notes.append(f"Álbum inferido: la grabación solo aparece en un álbum de estudio oficial («{rel['title']}»)")
         md = _candidate_metadata(top_rec, rel)
         md = complete_metadata(md, mb, discogs_token)
+        if not md.album and claims.strong and claims.album:
+            # MusicBrainz no tiene el lanzamiento: se usa el álbum que declara YouTube Music (datos del sello)
+            md.album = claims.album
+            md.year = md.year or claims.year
+            ident.notes.append("Álbum tomado de YouTube Music (no verificado en MusicBrainz)")
         ident.chosen = Candidate(metadata=md.to_dict(), score=round(top_s, 3), reasons=top["reasons"]).to_dict()
     return ident
 

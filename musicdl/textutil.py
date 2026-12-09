@@ -205,7 +205,10 @@ def album_core(album: str) -> str:
 
 
 def album_similarity(a: str, b: str) -> float:
-    return max(ratio(album_core(a), album_core(b)), 0.0) if a and b else 0.0
+    """Similitud de álbumes ignorando ediciones, '(feat. …)' y '[From …]'."""
+    if not a or not b:
+        return 0.0
+    return max(ratio(album_core(a), album_core(b)), ratio(split_title(a)[0], split_title(b)[0]))
 
 
 _WIN_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
