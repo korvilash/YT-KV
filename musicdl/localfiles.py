@@ -48,6 +48,7 @@ class Release:
     art_url: str = ""
     url: str = ""
     tracks: list = field(default_factory=list)      # list[ReleaseTrack]
+    thumb: str = ""                 # miniatura de reserva para mostrar si no hay portada cuadrada
 
 
 def _md_from_source(s: SourceTrack, album: str, total: Optional[int], idx: Optional[int],
@@ -71,7 +72,8 @@ def load_release(url: str, progress: Optional[Callable[[int, int], None]] = None
             raise ValueError("Ese enlace no tiene metadatos de YouTube Music. Usa el enlace de la canción o del álbum en YouTube Music.")
         md = _md_from_source(full, "", None, None)
         tr_ = ReleaseTrack(md, full.duration, full.url, full.video_title, full.album_art_url, full.video_id, full.auto_generated)
-        return Release("video", md.title, md.artist, md.year, full.album_art_url, url, [tr_])
+        return Release("video", md.title, md.artist, md.year, full.album_art_url, url, [tr_],
+                       thumb=full.thumbnail)
 
     res = ytdlp_service.analyze(url)
     entries = [SourceTrack.from_dict(e) for e in res.entries]
@@ -116,7 +118,8 @@ def load_release(url: str, progress: Optional[Callable[[int, int], None]] = None
         tracks.append(ReleaseTrack(md, s.duration, s.url, s.video_title, s.album_art_url, s.video_id, s.auto_generated))
     art = res.thumbnail or next((t.art_url for t in tracks if t.art_url), "")
     year = res.year or next((t.md.year for t in tracks if t.md.year), None)
-    return Release(res.kind, res.title or album, album_artist or res.uploader, year, art, url, tracks)
+    return Release(res.kind, res.title or album, album_artist or res.uploader, year, art, url, tracks,
+                   thumb=res.thumbnail or next((s.thumbnail for s in fulls if s.thumbnail), ""))
 
 
 def resolve_cover(rel: Release) -> Optional[coverart.Cover]:

@@ -281,7 +281,10 @@ class LocalPage(QWidget):
         bits.append(tr("{n} pista(s)", n=n))
         bits.append(tr("con carátula") if cov else tr("sin carátula de YouTube Music"))
         self.sub.setText(" · ".join(bits))
-        self.cover_lbl.set_source(rel.art_url)
+        if cov is not None:
+            self.cover_lbl.set_bytes(cov.data, f"rel:{rel.url}")      # la misma portada que se incrustará
+        else:
+            self.cover_lbl.set_source(rel.art_url or rel.thumb)
         self.preview.show()
         self._say(tr("Lanzamiento cargado. Revisa las asignaciones y pulsa «Aplicar metadatos»."), "ok")
         self._rebuild()

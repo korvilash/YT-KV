@@ -130,3 +130,4 @@ def test_add_lyrics_only_changes_lyrics(tmp_path, ext, codec, monkeypatch):
     assert bt.has_lyrics and bt.title == "Intro" and bt.album == "Disco Uno"
     assert localfiles.add_lyrics(svc, src).status == "skipped"           # no pisa una letra existente
     assert not list(tmp_path.glob("*.tmp"))
+
