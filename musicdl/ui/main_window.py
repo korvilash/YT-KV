@@ -1,7 +1,9 @@
 """Ventana principal: barra lateral + páginas."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QVBoxLayout, QWidget)
 
@@ -62,14 +64,67 @@ class MainWindow(QMainWindow):
             self.btns.append((b, key, label))
             self.stack.addWidget(page)
         sl.addStretch()
+        b_lib = QPushButton(theme.icon("folder", theme.MUTED, 18), "  " + tr("Abrir biblioteca"))
+        b_lib.setObjectName("nav")
+        b_lib.setCursor(Qt.PointingHandCursor)
+        b_lib.clicked.connect(self._open_library)
+        sl.addWidget(b_lib)
         v = QLabel(f"v{__version__}")
         v.setObjectName("version")
         sl.addWidget(v)
         lay.addWidget(side)
-        lay.addWidget(self.stack, 1)
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(0)
+        self.banner = QLabel("")
+        self.banner.setObjectName("banner")
+        self.banner.setAlignment(Qt.AlignCenter)
+        self.banner.setStyleSheet(f"background:{theme.rgba(theme.OK, 0.18)};color:{theme.OK};padding:9px;font-weight:600;")
+        self.banner.hide()
+        right.addWidget(self.banner)
+        right.addWidget(self.stack, 1)
+        lay.addLayout(right, 1)
         self.btns[0][0].setChecked(True)
-        jobs.changed.connect(lambda *_: self._badge())
+        jobs.changed.connect(self._on_changed)
         jobs.added.connect(lambda *_: self._badge())
+        self.p_dl.queued.connect(lambda n: self.go(1))
+        for i in range(4):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self._nav(i))
+        self._was_active = False
+        QApplication.instance().applicationStateChanged.connect(self._app_state)
+        geo = QSettings("MusicDownloader", "App").value("geometry")
+        if geo:
+            self.restoreGeometry(geo)
+        QTimer.singleShot(400, self.p_dl.offer_clipboard)
+
+    def _nav(self, i: int):
+        self.btns[i][0].setChecked(True)
+        self.go(i)
+
+    def _open_library(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.jobs.svc.cfg.output_dir))
+
+    def _app_state(self, state):
+        if state == Qt.ApplicationActive:
+            self.p_dl.offer_clipboard()
+
+    def _on_changed(self, *_):
+        self._badge()
+        active = self.jobs.active_count()
+        if active:
+            self._was_active = True
+        elif self._was_active:
+            self._was_active = False
+            ts = list(self.jobs.tasks.values())
+            ok = sum(1 for t in ts if t.phase.value in ("done", "skipped"))
+            rev = sum(1 for t in ts if t.phase.value == "review")
+            err = sum(1 for t in ts if t.phase.value == "error")
+            parts = [f"{ok} {tr('correctas')}"] + ([f"{rev} {tr('por revisar')}"] if rev else []) + \
+                    ([f"{err} {tr('con error')}"] if err else [])
+            self.banner.setText("✓  " + tr("Proceso terminado") + ": " + " · ".join(parts))
+            self.banner.show()
+            QTimer.singleShot(10000, self.banner.hide)
+            QApplication.alert(self, 3000)
 
     def go(self, i: int):
         self.stack.set_index(i)
@@ -98,4 +153,5 @@ class MainWindow(QMainWindow):
                 return
             self.jobs.cancel_all()
             self.jobs.pool.waitForDone(8000)
+        QSettings("MusicDownloader", "App").setValue("geometry", self.saveGeometry())
         e.accept()

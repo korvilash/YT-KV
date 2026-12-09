@@ -72,6 +72,9 @@ class QueuePage(QWidget):
         h.setMinimumSectionSize(60)
         self.table.setWordWrap(False)
         self.table.itemSelectionChanged.connect(self._buttons)
+        self.table.cellDoubleClicked.connect(lambda *_: self._open_file())
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._menu)
         root.addWidget(self.table, 1)
 
         self.b_cancel.clicked.connect(lambda: self._with_sel(self.jobs.cancel))
@@ -192,6 +195,39 @@ class QueuePage(QWidget):
         self.b_review.setEnabled(bool(st and st.phase == Phase.REVIEW and st.history_id))
         self.b_info.setEnabled(st is not None)
         self.b_remove.setEnabled(fin)
+
+    def _open_file(self):
+        st = self.jobs.tasks.get(self._sel_id())
+        if st and st.file:
+            from ..widgets import open_location
+            open_location(st.file)
+
+    def _menu(self, pos):
+        r = self.table.rowAt(pos.y())
+        if r < 0:
+            return
+        self.table.selectRow(r)
+        st = self.jobs.tasks.get(self._sel_id())
+        if not st:
+            return
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        fin = st.phase.finished
+        acts = []
+        if st.file:
+            acts.append((tr("Abrir ubicación"), self._open_file))
+        if not fin:
+            acts.append((tr("Cancelar"), lambda: self.jobs.cancel(st.id)))
+        if fin and st.phase != Phase.DONE:
+            acts.append((tr("Reintentar"), lambda: self.jobs.retry(st.id)))
+        if st.phase == Phase.REVIEW and st.history_id:
+            acts.append((tr("Revisar identificación"), self._review))
+        acts.append((tr("Detalles"), self._details))
+        if fin:
+            acts.append((tr("Quitar de la lista"), lambda: self.jobs.remove(st.id)))
+        for label, fn in acts:
+            m.addAction(label).triggered.connect(lambda _=False, f=fn: f())
+        m.exec(self.table.viewport().mapToGlobal(pos))
 
     def _details(self):
         st = self.jobs.tasks.get(self._sel_id())

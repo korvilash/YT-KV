@@ -86,6 +86,7 @@ class SourceTrack(_JsonMixin):
     yt_track_number: Optional[int] = None
     music_metadata: bool = False        # True si yt_track/yt_artists proceden de YT Music
     album_art_url: str = ""             # carátula de álbum (no miniatura de vídeo)
+    auto_generated: bool = False        # subida automática de YouTube Music (Topic / «Provided to YouTube»)
     playlist_index: Optional[int] = None
     playlist_count: Optional[int] = None
 

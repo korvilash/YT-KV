@@ -119,12 +119,12 @@ def apply_theme(app: QApplication, accent: str) -> None:
 
 
 PILL_COLORS = {
-    "ok": OK, "partial": WARN, "review": WARN, "none": MUTED, "missing": MUTED, "alt": INFO,
+    "ok": OK, "ytm": INFO, "partial": WARN, "review": WARN, "none": MUTED, "missing": MUTED, "alt": INFO,
     "synced": OK, "plain": INFO, "disabled": MUTED, "instrumental": INFO, "error": ERR, "pending": MUTED,
 }
 PILL_TEXT = {
     "meta": {"ok": "Metadatos ✓", "partial": "Metadatos parciales", "review": "Metadatos: revisar",
-             "none": "Sin identificar", "pending": "Metadatos …"},
+             "ytm": "Metadatos (YT Music)", "none": "Sin identificar", "pending": "Metadatos …"},
     "cover": {"ok": "Carátula ✓", "alt": "Carátula (alt.)", "missing": "Sin carátula",
               "disabled": "Carátula off", "pending": "Carátula …"},
     "lyrics": {"synced": "Letra LRC ✓", "plain": "Letra (sin sync)", "none": "Sin letra",

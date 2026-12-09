@@ -125,8 +125,16 @@ def test_rename_policy_keeps_both(env):
     assert res.phase == Phase.DONE and res.file_path.endswith("01 - Hello (2).opus")
 
 
+def plain_video(state):
+    """Vídeo normal: YouTube NO aporta metadatos musicales."""
+    s = SourceTrack(video_id="vid1", url="https://www.youtube.com/watch?v=vid1", video_title="Hello (Official Video)", duration=3)
+    state["src"] = s
+    return s
+
+
 def test_low_confidence_leaves_file_untagged_in_review_folder_without_contamination(env):
-    svc, _, src = env
+    svc, state, _ = env
+    src = plain_video(state)
     svc.mb = FakeMB([rec("r1", artist="Someone Else", releases=[rel("rel1")])])
     res, _ = run(svc, src)
     assert res.phase == Phase.REVIEW
@@ -139,8 +147,22 @@ def test_low_confidence_leaves_file_untagged_in_review_folder_without_contaminat
     assert json.loads(h["candidates_json"])                    # candidatos disponibles para el usuario
 
 
+def test_unreliable_identification_falls_back_to_youtube_music_data(env):
+    svc, state, src = env                                     # src trae título/artista/álbum de YouTube Music
+    svc.mb = FakeMB([rec("r1", artist="Someone Else", releases=[rel("rel1")])])
+    src.yt_release_year = 2015
+    res, _ = run(svc, src)
+    assert res.phase == Phase.DONE
+    t = tagger.read_opus_tags(res.file_path)
+    assert t["TITLE"] == ["Hello"] and t["ARTIST"] == ["Adele"] and t["ALBUM"] == ["25"] and t["DATE"] == ["2015"]
+    assert "MUSICBRAINZ_TRACKID" not in t and "TRACKNUMBER" not in t and "ISRC" not in t   # nada inventado
+    h = svc.db.list_history()[0]
+    assert h["meta_status"] == "ytm" and json.loads(h["candidates_json"])        # sigue pudiendo revisarse
+
+
 def test_manual_selection_reprocesses_without_downloading_and_moves_file(env):
     svc, state, src = env
+    src = plain_video(state)
     svc.mb = FakeMB([rec("r1", artist="Someone Else", releases=[rel("rel1")])])
     run(svc, src)
     h = svc.db.list_history()[0]

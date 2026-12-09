@@ -80,6 +80,29 @@ def _ytm_hires(url: str) -> list[str]:
     return [big, url] if big != url else [url]
 
 
+def _square_from_art_track(raw: bytes) -> Optional[bytes]:
+    """Las pistas autogeneradas de YouTube Music llevan la portada cuadrada centrada en un fotograma 16:9
+    con barras de relleno de color uniforme. Solo se acepta si las barras son uniformes (o la imagen ya es cuadrada)."""
+    im = Image.open(io.BytesIO(raw)).convert("RGB")
+    w, h = im.size
+    if abs(w - h) <= 0.03 * max(w, h):
+        sq = im
+    else:
+        left = (w - h) // 2
+        if left < 8 or w / h < 1.4:
+            return None
+        for box in ((0, 0, left - 3, h), (w - left + 3, 0, w, h)):
+            ext = im.crop(box).getextrema()
+            if max(hi - lo for lo, hi in ext) > 14:      # las barras deben ser de un color uniforme
+                return None
+        sq = im.crop((left, 0, left + h, h))
+    if sq.getextrema() and max(hi for _lo, hi in sq.getextrema()) < 24:
+        return None                       # imagen negra
+    out = io.BytesIO()
+    sq.save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
 def find_cover(md: Optional[TrackMetadata], src: SourceTrack) -> CoverOutcome:
     """Solo devuelve una portada si pertenece con seguridad al lanzamiento identificado."""
     if md is not None:
@@ -99,10 +122,10 @@ def find_cover(md: Optional[TrackMetadata], src: SourceTrack) -> CoverOutcome:
                 return CoverOutcome(Cover(data, tag, w, h, note), "ok", "Cover Art Archive")
 
     # Alternativa: carátula de álbum de YouTube Music, solo si el álbum declarado coincide con el identificado
-    if src.album_art_url and src.music_metadata:
+    if src.music_metadata:
         album_ok = bool(md is not None and md.album and src.yt_album
                         and album_similarity(md.album, src.yt_album) >= 0.8)
-        if album_ok:
+        if album_ok and src.album_art_url:
             for u in _ytm_hires(src.album_art_url):
                 raw = _download(u)
                 if not raw:
@@ -114,6 +137,15 @@ def find_cover(md: Optional[TrackMetadata], src: SourceTrack) -> CoverOutcome:
                 if min(w, h) >= 500 and abs(w - h) <= 0.03 * max(w, h):
                     return CoverOutcome(Cover(data, "ytmusic", w, h, "Carátula de YouTube Music."), "alt",
                                         "YouTube Music (alternativa)")
+        if album_ok and src.auto_generated and src.video_id:
+            for name in ("maxresdefault.jpg", "hq720.jpg", "sddefault.jpg"):
+                raw = _download(f"https://i.ytimg.com/vi/{src.video_id}/{name}")
+                sq = _square_from_art_track(raw) if raw else None
+                if sq:
+                    data, w, h = _prepare(sq)
+                    if min(w, h) >= 480:
+                        return CoverOutcome(Cover(data, "ytmusic", w, h, "Portada de la pista de YouTube Music."),
+                                            "alt", "YouTube Music (alternativa)")
     return CoverOutcome(None, "missing", "No se encontró una portada fiable")
 
 

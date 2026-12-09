@@ -1,7 +1,7 @@
 """Pantalla principal: análisis de URL, vista previa y selección de pistas."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -17,6 +17,8 @@ from ... import ytdlp_service
 
 
 class DownloadPage(QWidget):
+    queued = Signal(int)          # nº de pistas enviadas a la cola
+
     def __init__(self, jobs: JobManager, parent=None):
         super().__init__(parent)
         self.jobs = jobs
@@ -155,6 +157,24 @@ class DownloadPage(QWidget):
     def _paste(self):
         self.url.setText(QGuiApplication.clipboard().text().strip())
         self.url.setFocus()
+        self.analyze()                      # pegar y analizar en un solo paso
+
+    def offer_clipboard(self):
+        """Si el portapapeles contiene una URL válida y el campo está vacío, la propone y la analiza."""
+        if self.url.text().strip() or not self.btn_an.isEnabled():
+            return
+        txt = QGuiApplication.clipboard().text().strip()
+        if txt and len(txt) < 400 and "youtu" in txt:
+            try:
+                validate_url(txt)
+            except InvalidURL:
+                return
+            if txt != getattr(self, "_last_offered", ""):
+                self._last_offered = txt
+                self.url.setText(txt)
+                self.msg.setStyleSheet(f"color:{theme.MUTED}")
+                self.msg.setText(tr("URL detectada en el portapapeles."))
+                self.analyze()
 
     def _error(self, text: str):
         self.msg.setStyleSheet(f"color:{theme.ERR}")
@@ -259,6 +279,7 @@ class DownloadPage(QWidget):
         self.jobs.enqueue(sel, TrackOptions(audio_format=self.fmt.currentData()))
         self.overall.show()
         self._on_job(0)
+        self.queued.emit(len(sel))
 
     # ------------------------------------------------------------ progreso
     def _on_job(self, tid: int):

@@ -122,7 +122,7 @@ class HistoryPage(QWidget):
         exists = ok and bool(h.get("file_path")) and Path(h["file_path"]).exists()
         self.b_open.setEnabled(ok)
         self.b_repro.setEnabled(exists)
-        self.b_meta.setEnabled(ok and bool(h.get("candidates_json")))
+        self.b_meta.setEnabled(ok and bool(h.get("candidates_json")) and h.get("meta_status") in ("review", "none", "ytm"))
         self.b_lyr.setEnabled(ok and bool(h.get("lyrics_candidates_json")))
         self.b_del.setEnabled(ok)
 

@@ -176,6 +176,13 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
         if ident.chosen and ident.conf >= need:
             md = Candidate.from_dict(ident.chosen).md()
             meta_status = "ok" if ident.conf == Confidence.HIGH else "partial"
+        elif src.music_metadata and src.yt_track and src.yt_artists:
+            # Sin identificación fiable: se usan los datos que YouTube Music declara para esta pista
+            # (título, artista, álbum, año). No se inventa nada más: sin número de pista ni IDs.
+            md = TrackMetadata(title=src.yt_track, artist=", ".join(src.yt_artists), artists=list(src.yt_artists),
+                               album=src.yt_album, album_artist=src.yt_artists[0] if src.yt_album else "",
+                               year=src.yt_release_year)
+            meta_status = "ytm"
         else:
             meta_status = "review" if candidates else "none"
     ctx.check()
@@ -269,10 +276,10 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
         fmt=final.suffix.lstrip("."), quality=final_info.describe(), meta_status=meta_status,
         cover_status=cover_status, lyrics_status=lyr_status, confidence=confidence, source_url=src.url,
         source_json=src.to_json(), meta_json=md.to_json() if md else "",
-        candidates_json=json.dumps(candidates) if meta_status in ("review", "none") else "",
+        candidates_json=json.dumps(candidates) if meta_status in ("review", "none", "ytm") else "",
         lyrics_candidates_json=json.dumps(lyr_dec.candidates) if lyr_status == "review" else "",
         audio_json=json.dumps({"file": final_info.to_dict(), "source": fmt.to_dict() if fmt else None}),
-        note="; ".join((ident.notes if ident else []) + lyr_dec.notes + ([cover.note] if cover and cover.note else [])),
+        note="; ".join((ident.notes if ident else []) + (["Metadatos de YouTube Music sin verificar (identificación no fiable)"] if meta_status == "ytm" else []) + lyr_dec.notes + ([cover.note] if cover and cover.note else [])),
     )
     if history_id:
         svc.db.update_history(history_id, **row)

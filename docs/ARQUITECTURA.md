@@ -39,7 +39,12 @@ La capa de lógica (todo salvo `jobs.py` y `ui/`) **no depende de Qt** y se prue
    aborta si cambia; luego `os.replace` al destino. `cover.jpg` y `.lrc` se escriben de forma atómica.
 8. **Historial** – una fila por pista con estados (`ok/partial/review/none`, carátula, letras) y candidatos si procede.
 
-Identificación dudosa ⇒ el audio queda **sin etiquetas** en `_Por revisar/` y el historial guarda los candidatos;
+Identificación no fiable **pero con datos de YouTube Music** (pista autogenerada: título, artista, álbum, año) ⇒ se usan esos datos
+(estado `ytm`, «Metadatos (YT Music)»), sin inventar número de pista ni identificadores, y la portada de YouTube Music si el
+álbum coincide (se recorta el fotograma 16:9 solo si las barras laterales son de color uniforme). Los candidatos de MusicBrainz
+se conservan para revisarlos.
+
+Identificación dudosa **y sin datos de YouTube Music** ⇒ el audio queda **sin etiquetas** en `_Por revisar/` y el historial guarda los candidatos;
 al elegir uno (`reprocess`) se etiqueta, se busca carátula/letra y se **mueve** a su sitio sin volver a descargar.
 
 ## Sistema de confianza – identificación (`identify.py`)

@@ -104,6 +104,7 @@ def source_from_info(info: dict, index: Optional[int] = None, count: Optional[in
         yt_track_number=info.get("track_number"),
         music_metadata=music,
         album_art_url=_thumb_album_art(info) if music else "",
+        auto_generated=bool(music and (is_topic or "Provided to YouTube" in (info.get("description") or ""))),
         playlist_index=index,
         playlist_count=count,
     )
