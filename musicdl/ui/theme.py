@@ -20,7 +20,7 @@ GLYPH = {
     "download": "", "queue": "", "history": "", "settings": "",
     "folder": "", "refresh": "", "cancel": "", "delete": "", "search": "",
     "paste": "", "check": "", "lyrics": "", "open": "", "retry": "",
-    "edit": "", "info": "", "music": "",
+    "local": "", "edit": "", "info": "", "music": "",
 }
 
 

@@ -1,0 +1,79 @@
+"""Archivos locales: emparejado por nombre y etiquetado verificado (sin red)."""
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from musicdl import localfiles, probe, tagger, tools
+from musicdl.localfiles import ApplyOptions, Release, ReleaseTrack, apply_file, match_files
+from musicdl.models import TrackMetadata
+
+
+def _release():
+    names = ["Intro", "Bailando Solo", "Mi Amor (feat. Ana)", "Última Canción"]
+    tr = [ReleaseTrack(TrackMetadata(title=n, artist="Los Tests", artists=["Los Tests"], album="Disco Uno",
+                                     album_artist="Los Tests", year=2020, track_no=i, track_total=4),
+                       duration=d) for i, (n, d) in enumerate(zip(names, (60, 180, 200, 240)), 1)]
+    return Release("album", "Disco Uno", "Los Tests", 2020, "", "", tr)
+
+
+def test_match_by_filename_even_shuffled_and_messy():
+    rel = _release()
+    files = [Path(x) for x in ("04 - ultima cancion.mp3", "Los Tests - Bailando Solo.mp3",
+                               "01_Intro (Official Audio).mp3", "mi amor feat ana.mp3")]
+    m = match_files(files, rel)
+    assert [x.track for x in m] == [3, 1, 0, 2]
+    assert all(x.score >= 0.7 for x in m)
+
+
+def test_partial_set_and_unknown_files_left_unassigned():
+    rel = _release()
+    m = match_files([Path("Bailando Solo.opus"), Path("zzz grabacion qwerty.opus")], rel)
+    assert m[0].track == 1 and m[1].track is None
+
+
+def test_each_track_used_once():
+    rel = _release()
+    m = match_files([Path("Intro.mp3"), Path("Intro (copia).mp3")], rel)
+    assert sorted(x.track for x in m if x.track is not None) == [0]
+
+
+def test_duration_breaks_ties_and_penalises_mismatch():
+    rel = _release()
+    f = Path("Bailando Solo.mp3")
+    good = match_files([f], rel, {f: 180.2})[0].score
+    bad = match_files([f], rel, {f: 30.0})[0]
+    assert good > 0.9 and (bad.track is None or bad.score < good)
+
+
+def test_single_file_single_track():
+    rel = Release("video", "X", "A", None, "", "", [ReleaseTrack(TrackMetadata(title="Canción Rara", artist="A", artists=["A"]))])
+    assert match_files([Path("loquesea.mp3")], rel)[0].track == 0
+
+
+def test_expand_paths_folder_and_natural_order(tmp_path):
+    for n in ("10 b.mp3", "2 a.mp3", "x.txt", "cover.jpg"):
+        (tmp_path / n).write_bytes(b"")
+    names = [p.name for p in localfiles.expand_paths([str(tmp_path)])]
+    assert names == ["2 a.mp3", "10 b.mp3"]
+
+
+@pytest.mark.skipif(not tools.ffmpeg() or not tools.ffprobe(), reason="requiere ffmpeg")
+@pytest.mark.parametrize("ext,codec", [(".mp3", "libmp3lame"), (".flac", "flac"), (".m4a", "aac"), (".opus", "libopus")])
+def test_apply_keeps_audio_identical(tmp_path, ext, codec):
+    from types import SimpleNamespace
+    src = tmp_path / f"01 - Intro{ext}"
+    r = subprocess.run([tools.ffmpeg(), "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                        "-c:a", codec, str(src)], capture_output=True)
+    assert r.returncode == 0, r.stderr
+    before = probe.audio_fingerprint(src)
+    svc = SimpleNamespace(cfg=SimpleNamespace(min_conf_lyrics="high", prefer_synced=True, output_dir=str(tmp_path)),
+                          lrc=None)
+    rt = _release().tracks[0]
+    res = apply_file(svc, src, rt, None, ApplyOptions(lyrics=False))
+    assert res.ok, res.message
+    assert probe.audio_fingerprint(src) == before
+    if ext == ".opus":
+        t = tagger.read_opus_tags(src)
+        assert t["TITLE"] == ["Intro"] and t["ALBUM"] == ["Disco Uno"] and t["TRACKNUMBER"] == ["1"]
+    assert not list(tmp_path.glob("*.tmp"))

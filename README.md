@@ -19,6 +19,7 @@ organiza en tu biblioteca. Sin navegador, sin servidor propio: todo funciona en 
 | **Organización** | `Artista/Álbum (Año)/01 - Canción.opus`, plantillas editables, nombres válidos en Windows, discos múltiples (`2-05`), sin duplicados y **sin sobrescribir** salvo autorización explícita. |
 | **Gestor de tareas** | Cola con concurrencia configurable, progreso por pista y global, velocidad, tamaño, ETA, cancelación, reintentos, **recuperación tras cierres inesperados** (reanuda la descarga parcial) y **reprocesado sin volver a descargar**. |
 | **Historial** | Persistente (SQLite): canción, artista, álbum, carátula, fecha, formato, calidad, estado de metadatos/carátula/letras y ubicación (abrir en el Explorador). |
+| **Archivos locales** | Suelta audio que ya tienes (.opus, .flac, .m4a, .mp3) y pega el enlace de YouTube Music del álbum, EP o canción: la app empareja cada archivo con su pista por el nombre (y la duración), y escribe metadatos, carátula y letra sin recodificar (comprueba la huella del audio antes de sustituir el original). |
 | **Interfaz** | PySide6, tema oscuro, barra lateral, redimensionable, todo en segundo plano. En español con arquitectura de idiomas (`musicdl/locales/*.json`). |
 
 ## Instalación (usuarios)

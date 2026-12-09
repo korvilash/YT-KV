@@ -155,3 +155,20 @@ def fetch_url_cover(url: str) -> Optional[Cover]:
         return None
     data, w, h = _prepare(raw)
     return Cover(data, "manual", w, h)
+
+
+def fetch_ytm_cover(art_url: str) -> Optional[Cover]:
+    """Carátula de álbum de YouTube Music en la máxima resolución cuadrada disponible."""
+    if not art_url:
+        return None
+    for u in _ytm_hires(art_url):
+        raw = _download(u)
+        if not raw:
+            continue
+        try:
+            data, w, h = _prepare(raw)
+        except Exception:
+            continue
+        if min(w, h) >= 300 and abs(w - h) <= 0.03 * max(w, h):
+            return Cover(data, "ytmusic", w, h, "Carátula de YouTube Music.")
+    return None
