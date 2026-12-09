@@ -13,7 +13,7 @@ from ...urlcheck import InvalidURL, validate_url
 from .. import theme
 from ..widgets import CoverLabel, card, fmt_dur, fmt_size, muted
 from ..workers import run_async
-from ... import ytdlp_service
+from ... import coverart, ytdlp_service
 
 
 class DownloadPage(QWidget):
@@ -192,6 +192,17 @@ class DownloadPage(QWidget):
         self.btn_dl.setEnabled(False)
         run_async(lambda: ytdlp_service.analyze(url), self._analysis_ok, self._analysis_err)
 
+    def _load_best_cover(self, res: AnalysisResult, entries: list):
+        """Sustituye la miniatura provisional por la portada cuadrada real (si se encuentra una fiable)."""
+        arts = [res.thumbnail] + [e.album_art_url for e in entries[:4]]
+        vids = [e.video_id for e in entries[:4] if e.video_id and (res.kind != "video" or e.auto_generated or e.album_art_url)]
+
+        def done(cov, res=res):
+            if cov is not None and self.result is res:
+                self.cover.set_bytes(cov.data, f"best:{res.url}")
+
+        run_async(lambda: coverart.preview_cover(arts, vids), done, lambda _msg: None)
+
     def _analysis_err(self, text: str):
         self.btn_an.setEnabled(True)
         self._error(tr("No se pudo analizar la URL: ") + text)
@@ -214,6 +225,7 @@ class DownloadPage(QWidget):
         else:
             self.sub.setText(f"{who} · {len(entries)} {tr('pistas')} · {fmt_dur(total)}")
         self.cover.set_source(res.thumbnail or entries[0].album_art_url or entries[0].thumbnail)
+        self._load_best_cover(res, entries)
         self.tech.setText(self._tech_html(res))
         self.preview.show()
 

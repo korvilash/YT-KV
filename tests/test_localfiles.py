@@ -93,3 +93,13 @@ def test_resolve_cover_falls_back_to_art_track(monkeypatch):
     monkeypatch.setattr(coverart, "fetch_art_track_cover", fake)
     c = localfiles.resolve_cover(rel)
     assert c and c.width == 600 and seen[0] == ("", rel.art_url) and seen[-1][0] == "VID1"
+
+
+def test_preview_cover_prefers_square_art_then_art_track(monkeypatch):
+    from musicdl import coverart
+    calls = []
+    monkeypatch.setattr(coverart, "fetch_ytm_cover", lambda u: calls.append(("sq", u)) or None)
+    monkeypatch.setattr(coverart, "fetch_art_track_cover",
+                        lambda v="", image_url="": calls.append(("art", v)) or coverart.Cover(b"x", "ytmusic", 500, 500))
+    c = coverart.preview_cover(["", "https://x/a", "https://x/a"], ["V1", "V1", "V2"])
+    assert c and calls == [("sq", "https://x/a"), ("art", "V1")]

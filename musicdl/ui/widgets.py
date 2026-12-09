@@ -133,6 +133,13 @@ class CoverLabel(QLabel):
         self._key = key
         ImageLoader.get().load(key, lambda img, k=key: self._apply(k, img))
 
+    def set_bytes(self, data: bytes, key: str):
+        """Muestra una imagen ya descargada (JPEG/PNG en memoria)."""
+        img = QImage()
+        if data and img.loadFromData(data):
+            self._key = key
+            self._set_pixmap(QPixmap.fromImage(img))
+
     def _apply(self, key: str, img: QImage):
         if key != self._key:
             return

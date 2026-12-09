@@ -197,3 +197,16 @@ def fetch_art_track_cover(video_id: str = "", image_url: str = "") -> Optional[C
         if c:
             return c
     return None
+
+
+def preview_cover(art_urls: list[str], video_ids: list[str]) -> Optional[Cover]:
+    """Mejor portada para MOSTRAR junto al nombre del álbum (solo imágenes cuadradas fiables, nunca un fotograma)."""
+    for u in dict.fromkeys(x for x in art_urls if x):
+        c = fetch_ytm_cover(u)
+        if c:
+            return c
+    for vid in dict.fromkeys(x for x in video_ids if x):
+        c = fetch_art_track_cover(vid)
+        if c:
+            return c
+    return None
