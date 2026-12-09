@@ -178,10 +178,17 @@ def finish(svc: Services, ctx: TaskContext, src: SourceTrack, audio: Path, fmt: 
             meta_status = "ok" if ident.conf == Confidence.HIGH else "partial"
         elif src.music_metadata and src.yt_track and src.yt_artists:
             # Sin identificación fiable: se usan los datos que YouTube Music declara para esta pista
-            # (título, artista, álbum, año). No se inventa nada más: sin número de pista ni IDs.
+            # (título, artista, álbum, año). Número de pista: el declarado por YouTube; si el álbum viene de
+            # una lista oficial de álbum, la posición en ella; si no, 1 (sencillo).
+            if src.yt_track_number:
+                tno, ttotal = int(src.yt_track_number), None
+            elif src.yt_album and src.playlist_index:
+                tno, ttotal = src.playlist_index, src.playlist_count
+            else:
+                tno, ttotal = 1, 1
             md = TrackMetadata(title=src.yt_track, artist=", ".join(src.yt_artists), artists=list(src.yt_artists),
                                album=src.yt_album, album_artist=src.yt_artists[0] if src.yt_album else "",
-                               year=src.yt_release_year)
+                               year=src.yt_release_year, track_no=tno, track_total=ttotal)
             meta_status = "ytm"
         else:
             meta_status = "review" if candidates else "none"

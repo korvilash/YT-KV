@@ -155,7 +155,8 @@ def test_unreliable_identification_falls_back_to_youtube_music_data(env):
     assert res.phase == Phase.DONE
     t = tagger.read_opus_tags(res.file_path)
     assert t["TITLE"] == ["Hello"] and t["ARTIST"] == ["Adele"] and t["ALBUM"] == ["25"] and t["DATE"] == ["2015"]
-    assert "MUSICBRAINZ_TRACKID" not in t and "TRACKNUMBER" not in t and "ISRC" not in t   # nada inventado
+    assert "MUSICBRAINZ_TRACKID" not in t and "ISRC" not in t   # IDs no inventados
+    assert t["TRACKNUMBER"] == ["1"]                          # sin dato de pista: sencillo = pista 1
     h = svc.db.list_history()[0]
     assert h["meta_status"] == "ytm" and json.loads(h["candidates_json"])        # sigue pudiendo revisarse
 
