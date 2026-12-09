@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtGui import QDesktopServices, QKeySequence, QPixmap, QShortcut
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QVBoxLayout, QWidget)
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, 
 from .. import APP_NAME, __version__
 from ..i18n import tr
 from ..jobs import JobManager
+from ..paths import resource_dir
 from . import theme
 from .pages.download_page import DownloadPage
 from .pages.history_page import HistoryPage
@@ -38,10 +39,24 @@ class MainWindow(QMainWindow):
         sl = QVBoxLayout(side)
         sl.setContentsMargins(14, 18, 14, 14)
         sl.setSpacing(4)
-        brand = QLabel("♪  " + APP_NAME)
+        head = QHBoxLayout()
+        head.setContentsMargins(2, 0, 0, 0)
+        head.setSpacing(10)
+        logo = QLabel()
+        lp = QPixmap()
+        for base in (resource_dir(), resource_dir().parent):
+            if (base / "assets" / "logo_ui.png").exists():
+                lp = QPixmap(str(base / "assets" / "logo_ui.png"))
+                break
+        if not lp.isNull():
+            logo.setPixmap(lp.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            head.addWidget(logo)
+        brand = QLabel(APP_NAME)
         brand.setObjectName("brand")
-        sl.addWidget(brand)
-        sl.addSpacing(14)
+        brand.setWordWrap(True)
+        head.addWidget(brand, 1)
+        sl.addLayout(head)
+        sl.addSpacing(16)
 
         self.stack = FadeStack()
         self.p_dl = DownloadPage(jobs)

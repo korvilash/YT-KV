@@ -5,10 +5,10 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication
 
-BG = "#0e1014"
-SURFACE = "#161a21"
-SURFACE2 = "#1d222b"
-BORDER = "#2a303c"
+BG = "#0b0c0f"
+SURFACE = "#14161b"
+SURFACE2 = "#1c1f26"
+BORDER = "#2b2f3a"
 TEXT = "#e9ecf3"
 MUTED = "#8c95a8"
 OK = "#3ecf8e"
@@ -52,13 +52,22 @@ def rgba(hexcolor: str, alpha: float) -> str:
     return f"rgba({r},{g},{b},{alpha})"
 
 
+def on_accent(accent: str) -> str:
+    """Color de texto legible sobre el acento (oscuro si el acento es claro)."""
+    h = accent.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return "#15120a" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "white"
+
+
 def qss(accent: str) -> str:
     a20, a85, a30 = rgba(accent, 0.20), rgba(accent, 0.85), rgba(accent, 0.30)
+    a12, onacc = rgba(accent, 0.12), on_accent(accent)
     return f"""
 * {{ font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 13px; color: {TEXT}; }}
 QMainWindow, QDialog, QWidget#root {{ background: {BG}; }}
 QWidget#sidebar {{ background: {SURFACE}; border-right: 1px solid {BORDER}; }}
-QLabel#brand {{ font-size: 17px; font-weight: 700; padding: 6px 4px; }}
+QLabel#brand {{ font-size: 17px; font-weight: 700; padding: 6px 4px; letter-spacing: 0.3px; }}
+QFrame#brandline {{ background: {BORDER}; max-height: 1px; border: none; }}
 QLabel#h1 {{ font-size: 24px; font-weight: 700; }}
 QLabel#h2 {{ font-size: 16px; font-weight: 600; }}
 QLabel#muted, QLabel[muted="true"] {{ color: {MUTED}; }}
@@ -66,13 +75,14 @@ QLabel#version {{ color: {MUTED}; font-size: 11px; }}
 QPushButton#nav {{ text-align: left; padding: 11px 14px; border: none; border-radius: 10px; background: transparent;
   color: {MUTED}; font-size: 14px; }}
 QPushButton#nav:hover {{ background: {SURFACE2}; color: {TEXT}; }}
-QPushButton#nav:checked {{ background: {a20}; color: {TEXT}; font-weight: 600; }}
-QFrame#card {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 14px; }}
+QPushButton#nav:checked {{ background: {a12}; color: {accent}; font-weight: 600; border-left: 3px solid {accent};
+  border-top-left-radius: 4px; border-bottom-left-radius: 4px; }}
+QFrame#card {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 16px; }}
 QPushButton {{ background: {SURFACE2}; border: 1px solid {BORDER}; border-radius: 9px; padding: 8px 16px; }}
 QPushButton:hover {{ border-color: {accent}; }}
 QPushButton:pressed {{ background: {BORDER}; }}
 QPushButton:disabled {{ color: #566; border-color: {SURFACE2}; }}
-QPushButton#primary {{ background: {accent}; border: none; color: white; font-weight: 600; padding: 9px 22px; }}
+QPushButton#primary {{ background: {accent}; border: none; color: {onacc}; font-weight: 700; padding: 10px 24px; border-radius: 10px; }}
 QPushButton#primary:hover {{ background: {a85}; }}
 QPushButton#primary:disabled {{ background: {SURFACE2}; color: #667; }}
 QPushButton#danger:hover {{ border-color: {ERR}; color: {ERR}; }}
@@ -85,6 +95,7 @@ QComboBox QAbstractItemView {{ background: {SURFACE2}; border: 1px solid {BORDER
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1px solid {BORDER}; background: {SURFACE2}; }}
 QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: none; }}
+QCheckBox::indicator:hover {{ border-color: {accent}; }}
 QTableWidget, QTreeWidget, QListWidget {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 12px;
   gridline-color: transparent; outline: 0; alternate-background-color: {SURFACE}; }}
 QTableWidget::item, QTreeWidget::item, QListWidget::item {{ padding: 6px; border: none; }}

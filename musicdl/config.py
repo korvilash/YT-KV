@@ -40,7 +40,7 @@ class Settings:
     discogs_token: str = ""               # opcional
     contact: str = ""                     # opcional, para el User-Agent de MusicBrainz
     language: str = "es"
-    theme_accent: str = "#7c5cff"
+    theme_accent: str = "#ffc400"
 
     def __post_init__(self):
         if not self.output_dir:

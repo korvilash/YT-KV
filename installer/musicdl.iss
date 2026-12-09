@@ -1,6 +1,6 @@
 ; Instalador de Music Downloader (Inno Setup 6)
 #ifndef AppVersion
-  #define AppVersion "1.0.3"
+  #define AppVersion "1.1.0"
 #endif
 
 [Setup]
@@ -8,6 +8,13 @@ AppId={{6E1B7C3A-4F0E-4D8B-9C52-2D5E8A7B1F10}
 AppName=Music Downloader
 AppVersion={#AppVersion}
 AppPublisher=Music Downloader
+AppPublisherURL=https://github.com/korvilash/YT-KV
+AppSupportURL=https://github.com/korvilash/YT-KV/issues
+AppUpdatesURL=https://github.com/korvilash/YT-KV/releases
+UninstallDisplayName=Music Downloader
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Instalador de Music Downloader
+VersionInfoProductName=Music Downloader
 DefaultDirName={autopf}\Music Downloader
 DefaultGroupName=Music Downloader
 DisableProgramGroupPage=yes
@@ -23,6 +30,14 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
+WizardImageFile=..\assets\wizard_large_100.bmp,..\assets\wizard_large.bmp
+WizardSmallImageFile=..\assets\wizard_small_100.bmp,..\assets\wizard_small.bmp
+WizardImageStretch=yes
+DisableWelcomePage=no
+ShowLanguageDialog=auto
+CloseApplications=yes
+RestartApplications=no
+DisableDirPage=auto
 MinVersion=10.0
 
 [Languages]

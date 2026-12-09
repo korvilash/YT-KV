@@ -18,7 +18,7 @@ from ...paths import data_dir, logs_dir
 from .. import theme
 from ..workers import run_async
 
-ACCENTS = {"Violeta": "#7c5cff", "Azul": "#3b82f6", "Verde": "#10b981", "Rosa": "#ec4899", "Naranja": "#f97316"}
+ACCENTS = {"Amarillo": "#ffc400", "Violeta": "#7c5cff", "Azul": "#3b82f6", "Verde": "#10b981", "Rosa": "#ec4899", "Naranja": "#f97316"}
 
 
 class SettingsPage(QWidget):
