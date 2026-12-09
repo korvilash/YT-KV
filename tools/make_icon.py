@@ -21,6 +21,24 @@ def render(size: int = 1024) -> Image.Image:
     return out.resize((size, size), Image.LANCZOS)
 
 
+def render_small(size: int) -> Image.Image:
+    """Variante para tamaños pequeños (barra de tareas): solo auriculares y flecha, mucho más grandes."""
+    im = Image.open(SRC).convert("RGB").crop((190, 120, 1070, 800))
+    k = 4 * size
+    side = int(k * 0.86)
+    emb = im.resize((side, int(side * im.height / im.width)), Image.LANCZOS)
+    bg = Image.new("RGB", (k, k), (10, 9, 4))
+    d = ImageDraw.Draw(bg)
+    d.rounded_rectangle((k * 0.03, k * 0.03, k * 0.97, k * 0.97), radius=int(k * 0.22), outline=(255, 196, 0),
+                        width=max(2, int(k * 0.075)))
+    bg.paste(emb, ((k - emb.width) // 2, (k - emb.height) // 2 + int(k * 0.01)))
+    out = bg.convert("RGBA")
+    mask = Image.new("L", (k, k), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, k - 1, k - 1), radius=int(k * 0.22), fill=255)
+    out.putalpha(mask)
+    return out.resize((size, size), Image.LANCZOS)
+
+
 def wizard_images(logo: Image.Image) -> None:
     """Imágenes del asistente de instalación (BMP, oscuras, con el logo)."""
     big = Image.new("RGB", (328, 628), BLACK)          # 164x314 a doble resolución
@@ -43,6 +61,8 @@ if __name__ == "__main__":
     big = render()
     big.resize((512, 512), Image.LANCZOS).save(OUT / "icon.png")
     big.resize((96, 96), Image.LANCZOS).save(OUT / "logo_ui.png")
-    big.save(OUT / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    frames = [render_small(n) for n in (16, 20, 24, 32, 40, 48)] + [big.resize((n, n), Image.LANCZOS) for n in (64, 128, 256)]
+    frames.sort(key=lambda f: -f.width)
+    frames[0].save(OUT / "icon.ico", format="ICO", append_images=frames[1:], sizes=[(f.width, f.width) for f in frames])
     wizard_images(big)
     print("icono e imágenes generados en", OUT)

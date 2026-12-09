@@ -1,6 +1,6 @@
 ; Instalador de Music Downloader (Inno Setup 6)
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.1.1"
 #endif
 
 [Setup]
@@ -21,7 +21,7 @@ DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename=MusicDownloader-Setup-{#AppVersion}
 SetupIconFile=..\assets\icon.ico
-UninstallDisplayIcon={app}\MusicDownloader.exe
+UninstallDisplayIcon={app}\icon.ico
 Compression=lzma2/max
 SolidCompression=no
 LZMANumBlockThreads=2
@@ -48,11 +48,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+Source: "..\assets\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\MusicDownloader\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Music Downloader"; Filename: "{app}\MusicDownloader.exe"
-Name: "{autodesktop}\Music Downloader"; Filename: "{app}\MusicDownloader.exe"; Tasks: desktopicon
+Name: "{group}\Music Downloader"; Filename: "{app}\MusicDownloader.exe"; IconFilename: "{app}\icon.ico"
+Name: "{autodesktop}\Music Downloader"; Filename: "{app}\MusicDownloader.exe"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\MusicDownloader.exe"; Description: "{cm:LaunchProgram,Music Downloader}"; Flags: nowait postinstall skipifsilent
