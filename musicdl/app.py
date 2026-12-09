@@ -54,7 +54,7 @@ def main() -> int:
     setup_logging()
     log = logging.getLogger("musicdl")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MusicDownloader.App")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("KorviLab.MusicDownloader.2")
     except Exception:
         pass
     app = QApplication(sys.argv)
