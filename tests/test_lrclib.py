@@ -62,10 +62,17 @@ def test_same_lyrics_duplicates_are_not_ambiguous_and_prefer_closest_duration():
     assert d.status == "synced" and d.chosen["id"] == 2
 
 
-def test_different_lyrics_same_score_requires_manual_review():
+def test_different_transcriptions_pick_the_one_most_others_agree_with():
+    odd = "\n".join(f"[00:{i * 5:02d}.00] otra cancion distinta verso {i} palabras" for i in range(1, 11))
+    d = decide([item(1, synced=odd, plain=""), item(2), item(3, duration=296), item(4, synced="", plain=PLAIN)])
+    assert d.status == "synced" and d.chosen["id"] in (2, 3) and d.chosen["synced"] == LRC
+    assert any("mayor coincidencia" in n for n in d.notes)
+
+
+def test_consensus_never_applies_below_min_confidence_or_other_versions():
     other = "\n".join(f"[00:{i * 5:02d}.00] otra cancion distinta verso {i} palabras" for i in range(1, 11))
-    d = decide([item(1), item(2, synced=other, plain="")])
-    assert d.status == "review" and d.chosen is None and len(d.candidates) == 2
+    assert decide([item(1, duration=330), item(2, synced=other, plain="", duration=330)]).chosen is None
+    assert decide([item(1, title="Hello (Live)"), item(2, title="Hello (Live)", synced=other, plain="")]).chosen is None
 
 
 def test_min_confidence_medium_accepts_slightly_off_duration():

@@ -63,7 +63,7 @@ Ajustable en Configuración (mínimo *Media* o *Alta*). Siempre se ofrece el can
 Puntuación: título 35 %, artista 30 %, duración 30 %, álbum 5 %; versión distinta ×0,4; LRC cuya última marca excede la
 duración del audio (+4 s) se descarta. **Alta**: título ≥ 92 %, artista ≥ 90 %, duración ≤ 3 s. **Media**: ≥ 85 %, ≥ 80 %, ≤ 5 s.
 Por defecto solo se acepta *Alta*. Letras con el mismo texto (solape de bigramas ≥ 75 %) son duplicados y se elige la de
-duración más cercana (sincronizada primero). Letras *distintas* con puntuación similar ⇒ `review` y selección manual.
+duración más cercana (sincronizada primero). Letras *distintas* (transcripciones diferentes) con puntuación similar ⇒ se elige la que mejor coincide con las demás (la más «central»; a igualdad, duración más cercana). Solo se aplica entre candidatos que ya superan la confianza mínima y son de la misma versión; el usuario puede cambiarla en Historial ▸ Revisar letra.
 
 ## Seguridad y estabilidad
 

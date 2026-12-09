@@ -173,7 +173,7 @@ def test_cover_disabled_and_lyrics_disabled(env):
     assert not (Path(res.file_path).parent / "cover.jpg").exists()
 
 
-def test_lyrics_ambiguity_is_left_for_manual_review(env, monkeypatch):
+def test_lyrics_differing_candidates_still_get_a_best_match_and_user_can_override(env, monkeypatch):
     svc, _, src = env
     other = "\n".join(f"[00:{i:02d}.00] totalmente otra letra distinta {i} xx" for i in range(0, 3))
     a = {"id": 7, "trackName": "Hello", "artistName": "Adele", "albumName": "25", "duration": 3, "syncedLyrics": LRC, "plainLyrics": ""}
@@ -181,12 +181,12 @@ def test_lyrics_ambiguity_is_left_for_manual_review(env, monkeypatch):
     monkeypatch.setattr(lrclib.LRCLib, "search", lambda self, t, a_, al="": [a, b])
     res, _ = run(svc, src)
     h = svc.db.list_history()[0]
-    assert res.phase == Phase.DONE and h["lyrics_status"] == "review"
-    assert "LYRICS" not in tagger.read_opus_tags(res.file_path)
-    assert not Path(res.file_path).with_suffix(".lrc").exists()
-    # selección manual posterior
-    status = pipeline.apply_lyrics_choice(svc, h, __import__("musicdl.models", fromlist=["LyricsResult"]).LyricsResult.from_dict(json.loads(h["lyrics_candidates_json"])[0]))
-    assert status == "synced" and tagger.read_opus_tags(res.file_path)["LYRICS"] == [LRC]
+    assert res.phase == Phase.DONE and h["lyrics_status"] == "synced"
+    assert "LYRICS" in tagger.read_opus_tags(res.file_path)            # ya no queda en "revisar"
+    # el usuario aún puede elegir otra manualmente
+    from musicdl.models import LyricsResult
+    status = pipeline.apply_lyrics_choice(svc, h, LyricsResult(id=8, synced=other, plain="otra"))
+    assert status == "synced" and tagger.read_opus_tags(res.file_path)["LYRICS"] == [other]
     assert not Path(res.file_path).with_suffix(".lrc").exists()
 
 

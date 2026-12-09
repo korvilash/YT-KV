@@ -180,15 +180,25 @@ def decide(results: list[dict], title: str, artists: list[str], album: str, dura
     group = [z for z in eligible if z is eligible[0] or not top_text or not _text_of(z[2])
              or lyrics_similarity(top_text, _text_of(z[2])) >= 0.75]
     outsiders = [z for z in eligible if z not in group and top_s - z[1] < 0.03]
-    if outsiders:
-        dec.status = "review"
-        dec.notes.append("Varias letras distintas con puntuación similar; se requiere selección manual.")
-        return dec
+    consensus = bool(outsiders)
+    if consensus:
+        # Varias transcripciones distintas igual de fiables en metadatos: se elige la que mejor coincide
+        # con las demás (la más "central"); a igualdad, la de duración más cercana.
+        group = list(eligible)
+        dec.notes.append("Varias letras distintas con puntuación similar: se eligió la de mayor coincidencia con las demás.")
+
+    texts = {z[2].id: _text_of(z[2]) for z in group}
+
+    def agreement(z) -> float:
+        others = [lyrics_similarity(texts[z[2].id], texts[o[2].id]) for o in group if o is not z]
+        return sum(others) / len(others) if others else 1.0
 
     def pick_key(z):
         conf, s, r = z
         d = duration_score(duration, r.duration) or 0
         gap = abs((duration or 0) - (r.duration or 0))
+        if consensus:
+            return (bool(r.synced) if prefer_synced else 0, int(conf), round(agreement(z), 3), d, -gap, s)
         return (bool(r.synced) if prefer_synced else 0, int(conf), d, -gap, s)
     best = max(group, key=pick_key)
     conf, s, r = best
